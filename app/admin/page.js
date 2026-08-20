@@ -115,16 +115,21 @@ function Login({ onLogin, notice, setNotice }) {
 }
 
 function RecoveryCodes({ codes, onContinue }) {
-  async function copy() { await navigator.clipboard.writeText(codes.join("\n")); }
+  const [saved, setSaved] = useState(false);
+  async function copy() {
+    await navigator.clipboard.writeText(codes.join("\n"));
+    setSaved(true);
+  }
   function download() {
     const blob = new Blob([`Códigos de recuperação — Toldo Tintas\n\n${codes.join("\n")}\n\nCada código funciona uma única vez.`], { type: "text/plain" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "toldo-tintas-codigos-recuperacao.txt"; link.click(); URL.revokeObjectURL(link.href);
+    setSaved(true);
   }
   return <AuthShell title="Guarde seus códigos de recuperação" subtitle="Eles permitem entrar caso você perca o celular. Cada código funciona uma única vez.">
     <div className="recovery-grid">{codes.map(code => <code key={code}>{code}</code>)}</div>
     <div className="button-row"><button className="admin-secondary" onClick={copy}>Copiar códigos</button><button className="admin-secondary" onClick={download}>Baixar arquivo</button></div>
-    <label className="confirm-check"><input type="checkbox" required onChange={event => event.currentTarget.parentElement.nextElementSibling.disabled = !event.target.checked}/> Salvei os códigos em um lugar seguro.</label>
-    <button className="admin-primary" disabled onClick={onContinue}>Abrir o painel</button>
+    <label className="confirm-check"><input type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)}/> Salvei os códigos em um lugar seguro.</label>
+    <button className="admin-primary" disabled={!saved} onClick={onContinue}>Abrir o painel administrativo</button>
   </AuthShell>;
 }
 
