@@ -18,7 +18,7 @@
     {
       "binding": "SITE_DB",
       "database_name": "toldo-tintas-db",
-      "database_id": "00000000-0000-0000-0000-000000000001",
+      "database_id": "674e85c8-8204-4f7a-bfdd-5334c91965b3",
       "migrations_dir": "migrations"
     }
   ],

@@ -3,7 +3,7 @@ import "./globals.css";
 export const metadata = {
   title: "Toldo Tintas | Sua casa, do seu jeito",
   description: "Tintas, acessórios e orientação para transformar seus ambientes.",
-  metadataBase: new URL("https://toldo-tintas.mainhapea.chatgpt.site"),
+  metadataBase: new URL("https://toldo-tintas.toldo-tintas.workers.dev"),
   openGraph: {
     title: "Toldo Tintas",
     description: "Cor certa, acabamento impecável.",
