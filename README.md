@@ -35,7 +35,7 @@ O projeto inclui validação estrita no servidor, limite de payload, rate limit 
 
 Rode `npm test` para testar as validações do backend.
 
-Rode `npm run build:sites` para gerar o pacote OpenNext usado pelo Sites.
+Rode `npm run build` para gerar o pacote de produção usado pelo Sites.
 
 ## Antes de publicar para clientes
 
