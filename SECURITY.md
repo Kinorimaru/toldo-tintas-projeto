@@ -6,6 +6,13 @@ Não publique vulnerabilidades em issues abertas. Envie o relato diretamente ao 
 
 Os arquivos `.dev.vars`, `.env`, `.env.local`, a pasta `data` e o estado local do Wrangler não devem ser versionados. Em produção, use os segredos do provedor de hospedagem.
 
+## Contas administrativas
+
+- Cada colaborador deve usar sua própria conta; nunca compartilhe senhas ou códigos 2FA.
+- Convites devem ser enviados diretamente à pessoa correta e revogados quando não forem mais necessários.
+- Ao remover um colaborador, as sessões daquela conta são encerradas imediatamente.
+- Apenas a conta com papel de proprietário pode administrar acessos.
+
 ## Resposta recomendada
 
 Em caso de suspeita de acesso indevido:

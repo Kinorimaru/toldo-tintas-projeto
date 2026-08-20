@@ -14,6 +14,12 @@
   "cache": {
     "enabled": true
   },
+  "secrets": {
+    "required": [
+      "AUTH_SECRET",
+      "ADMIN_SETUP_TOKEN"
+    ]
+  },
   "d1_databases": [
     {
       "binding": "SITE_DB",

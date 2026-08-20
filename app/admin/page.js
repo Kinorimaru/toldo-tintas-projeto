@@ -94,6 +94,56 @@ function Setup({ onComplete, notice, setNotice }) {
   </AuthShell>;
 }
 
+function InviteSetup({ token, onComplete, notice, setNotice, onCancel }) {
+  const [step, setStep] = useState("account");
+  const [form, setForm] = useState({ name: "", password: "", code: "" });
+  const [otp, setOtp] = useState(null);
+  const [qr, setQr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!otp?.otpAuthUrl) return;
+    import("qrcode").then(module => module.default.toDataURL(otp.otpAuthUrl, { width: 240, margin: 1, color: { dark: "#142d46", light: "#ffffff" } })).then(setQr).catch(() => setQr(""));
+  }, [otp]);
+
+  async function begin(event) {
+    event.preventDefault(); setBusy(true); setNotice(null);
+    try {
+      const result = await requestJson("/api/admin/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, name: form.name, password: form.password }) });
+      setOtp(result); setStep("totp");
+    } catch (error) { setNotice({ type: "error", message: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function confirm(event) {
+    event.preventDefault(); setBusy(true); setNotice(null);
+    try {
+      onComplete(await requestJson("/api/admin/invite/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, code: form.code }) }));
+    } catch (error) { setNotice({ type: "error", message: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  if (step === "totp") return <AuthShell title="Proteja sua nova conta" subtitle="Escaneie o QR Code no seu aplicativo autenticador e informe o código de seis dígitos.">
+    <Notice notice={notice} clear={() => setNotice(null)}/>
+    <form onSubmit={confirm} className="auth-form">
+      <div className="qr-box">{qr ? <img src={qr} alt="QR Code para configurar o autenticador"/> : <span>Gerando QR Code…</span>}</div>
+      <details><summary>Não consegue escanear?</summary><p>Cadastre esta chave manualmente:</p><code className="secret-code">{otp.secret}</code></details>
+      <TextField label="Código do aplicativo" value={form.code} onChange={code => setForm({ ...form, code })} maxLength={8} autoComplete="one-time-code"/>
+      <button className="admin-primary" disabled={busy}>{busy ? "Verificando…" : "Ativar minha conta"}</button>
+    </form>
+  </AuthShell>;
+
+  return <AuthShell title="Aceite o convite" subtitle="Crie sua conta pessoal. Seu acesso será separado e protegido por autenticação em dois fatores.">
+    <Notice notice={notice} clear={() => setNotice(null)}/>
+    <form onSubmit={begin} className="auth-form">
+      <TextField label="Seu nome" value={form.name} onChange={name => setForm({ ...form, name })} maxLength={80} autoComplete="name"/>
+      <TextField label="Crie uma senha forte" type="password" value={form.password} onChange={password => setForm({ ...form, password })} maxLength={128} autoComplete="new-password" hint="Mínimo de 12 caracteres, com maiúscula, minúscula, número e símbolo."/>
+      <button className="admin-primary" disabled={busy}>{busy ? "Preparando…" : "Continuar e configurar 2FA"}</button>
+      <button type="button" className="admin-secondary" onClick={onCancel}>Voltar ao login</button>
+    </form>
+  </AuthShell>;
+}
+
 function Login({ onLogin, notice, setNotice }) {
   const [form, setForm] = useState({ email: "", password: "", code: "" });
   const [busy, setBusy] = useState(false);
@@ -154,8 +204,15 @@ function Dashboard({ auth, onLogout, notice, setNotice }) {
   const [busy, setBusy] = useState(false);
   const [security, setSecurity] = useState({ currentPassword: "", newPassword: "", code: "", password: "" });
   const [newCodes, setNewCodes] = useState(null);
+  const [access, setAccess] = useState(null);
+  const [inviteForm, setInviteForm] = useState({ email: "", password: "", code: "" });
+  const [inviteLink, setInviteLink] = useState("");
 
   useEffect(() => { requestJson("/api/admin/data").then(result => { setWorkspace(result); setData(result.draft); }).catch(error => setNotice({ type: "error", message: error.message })); }, [setNotice]);
+  useEffect(() => {
+    if (auth.admin.role !== "owner") return;
+    requestJson("/api/admin/collaborators").then(setAccess).catch(error => setNotice({ type: "error", message: error.message }));
+  }, [auth.admin.role, setNotice]);
 
   function update(path, value) {
     setData(current => {
@@ -231,13 +288,52 @@ function Dashboard({ auth, onLogout, notice, setNotice }) {
     finally { setBusy(false); }
   }
 
+  async function refreshAccess() {
+    if (auth.admin.role !== "owner") return;
+    setAccess(await api("/api/admin/collaborators"));
+  }
+
+  async function createInvite(event) {
+    event.preventDefault(); setBusy(true); setInviteLink("");
+    try {
+      const result = await api("/api/admin/collaborators", { method: "POST", body: JSON.stringify(inviteForm) });
+      setInviteLink(window.location.origin + "/admin#convite=" + result.token);
+      setInviteForm({ email: "", password: "", code: "" });
+      await refreshAccess();
+      setNotice({ type: "success", message: "Convite criado. Copie o link e envie diretamente ao colaborador." });
+    } catch (error) { setNotice({ type: "error", message: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function copyInvite() {
+    await navigator.clipboard.writeText(inviteLink);
+    setNotice({ type: "success", message: "Link de convite copiado." });
+  }
+
+  async function removeAccess(kind, id) {
+    if (!inviteForm.password || !inviteForm.code) {
+      setNotice({ type: "error", message: "Informe sua senha e o código atual do autenticador para remover um acesso." });
+      return;
+    }
+    if (!confirm(kind === "invitation" ? "Revogar este convite?" : "Remover o acesso deste colaborador?")) return;
+    setBusy(true);
+    try {
+      const body = { password: inviteForm.password, code: inviteForm.code, ...(kind === "invitation" ? { invitationId: id } : { adminId: id }) };
+      await api("/api/admin/collaborators", { method: "DELETE", body: JSON.stringify(body) });
+      setInviteForm(current => ({ ...current, password: "", code: "" }));
+      await refreshAccess();
+      setNotice({ type: "success", message: kind === "invitation" ? "Convite revogado." : "Acesso removido." });
+    } catch (error) { setNotice({ type: "error", message: error.message }); }
+    finally { setBusy(false); }
+  }
+
   if (!data) return <main className="admin-loading"><div className="spinner"/><p>Carregando o administrativo…</p></main>;
 
   return <main className="admin-app">
     <aside className="admin-sidebar">
       <a className="admin-brand" href="/"><span className="admin-logo"><i/><i/><i/></span><span><b>TOLDO</b><small>TINTAS</small></span></a>
       <nav>{tabs.map(([key, label]) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}</nav>
-      <div className="admin-user"><span>{auth.admin.name.slice(0, 1).toUpperCase()}</span><div><b>{auth.admin.name}</b><small>{auth.admin.email}</small></div><button onClick={() => onLogout(false)} title="Sair">↪</button></div>
+      <div className="admin-user"><span>{auth.admin.name.slice(0, 1).toUpperCase()}</span><div><b>{auth.admin.name}</b><small>{auth.admin.role === "owner" ? "Proprietário" : "Colaborador"} · {auth.admin.email}</small></div><button onClick={() => onLogout(false)} title="Sair">↪</button></div>
     </aside>
     <section className="admin-workspace">
       <header className="admin-topbar"><div><small>Painel administrativo</small><h1>{tabs.find(item => item[0] === tab)?.[1]}</h1></div><div className="top-actions"><a href="/" target="_blank">Abrir loja ↗</a><button className="admin-secondary" onClick={() => save()} disabled={!dirty || busy}>{busy ? "Aguarde…" : "Salvar rascunho"}</button><button className="admin-primary compact" onClick={publish} disabled={busy}>Publicar alterações</button></div></header>
@@ -267,6 +363,24 @@ function Dashboard({ auth, onLogout, notice, setNotice }) {
           <div className="editor-card security-card"><h2>Proteção ativa</h2><div className="security-ok"><span>✓</span><div><b>Autenticação em dois fatores ativada</b><p>Senha e código temporário são exigidos em todos os logins.</p></div></div></div>
           <form className="editor-card" onSubmit={changePassword}><h2>Trocar senha</h2><TextField label="Senha atual" type="password" value={security.currentPassword} onChange={value => setSecurity({ ...security, currentPassword: value })} autoComplete="current-password"/><TextField label="Nova senha" type="password" value={security.newPassword} onChange={value => setSecurity({ ...security, newPassword: value })} autoComplete="new-password" hint="Mínimo de 12 caracteres, com maiúscula, minúscula, número e símbolo."/><TextField label="Código do autenticador" value={security.code} onChange={value => setSecurity({ ...security, code: value })} autoComplete="one-time-code"/><button className="admin-primary compact" disabled={busy}>Trocar senha e sair</button></form>
           <form className="editor-card" onSubmit={renewCodes}><h2>Novos códigos de recuperação</h2><p>Ao gerar novos códigos, os anteriores deixam de funcionar.</p><div className="form-grid two"><TextField label="Senha" type="password" value={security.password} onChange={value => setSecurity({ ...security, password: value })}/><TextField label="Código do autenticador" value={security.code} onChange={value => setSecurity({ ...security, code: value })}/></div><button className="admin-secondary" disabled={busy}>Gerar novos códigos</button>{newCodes && <div className="recovery-grid inline">{newCodes.map(code => <code key={code}>{code}</code>)}</div>}</form>
+          {auth.admin.role === "owner" && <div className="editor-card collaborators-card">
+            <h2>Colaboradores</h2>
+            <p>Crie um convite individual. A pessoa definirá a própria senha e ativará o próprio 2FA. O link expira em 72 horas e funciona uma única vez.</p>
+            <form onSubmit={createInvite} className="collaborator-invite">
+              <TextField label="E-mail do colaborador" type="email" value={inviteForm.email} onChange={email => setInviteForm({ ...inviteForm, email })} autoComplete="off"/>
+              <div className="form-grid two">
+                <TextField label="Sua senha" type="password" value={inviteForm.password} onChange={password => setInviteForm({ ...inviteForm, password })} autoComplete="current-password"/>
+                <TextField label="Seu código 2FA" value={inviteForm.code} onChange={code => setInviteForm({ ...inviteForm, code })} maxLength={8} autoComplete="one-time-code"/>
+              </div>
+              <button className="admin-primary compact" disabled={busy}>Criar convite seguro</button>
+            </form>
+            {inviteLink && <div className="invite-link"><div><b>Link pronto para compartilhar</b><code>{inviteLink}</code></div><button className="admin-secondary" onClick={copyInvite}>Copiar link</button></div>}
+            <div className="access-list">
+              <h3>Contas com acesso</h3>
+              {access?.admins?.map(item => <div key={item.id} className="access-row"><span>{item.name.slice(0, 1).toUpperCase()}</span><p><b>{item.name}</b><small>{item.email} · {item.role === "owner" ? "Proprietário" : "Colaborador"}</small></p>{item.role !== "owner" && <button className="danger-link" onClick={() => removeAccess("admin", item.id)}>Remover</button>}</div>)}
+              {access?.invitations?.length > 0 && <><h3>Convites pendentes</h3>{access.invitations.map(item => <div key={item.id} className="access-row pending"><span>✉</span><p><b>{item.email}</b><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></p><button className="danger-link" onClick={() => removeAccess("invitation", item.id)}>Revogar</button></div>)}</>}
+            </div>
+          </div>}
           <div className="editor-card"><h2>Histórico recente</h2><div className="audit-list">{workspace.audit.map((item, index) => <div key={`${item.at}-${index}`}><span>✓</span><p><b>{item.action}</b><small>{new Date(item.at).toLocaleString("pt-BR")} · {item.actor}</small></p></div>)}</div></div>
         </>}
       </section><MiniPreview data={data}/></div>
@@ -279,12 +393,21 @@ export default function AdminPage() {
   const [auth, setAuth] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [inviteToken, setInviteToken] = useState("");
 
-  useEffect(() => { requestJson("/api/admin/status").then(result => { setStatus(result); if (result.authenticated) setAuth({ admin: result.admin, csrfToken: result.csrfToken }); }).catch(error => setNotice({ type: "error", message: error.message })); }, []);
+  useEffect(() => {
+    const match = window.location.hash.match(/^#convite=([A-Za-z0-9_-]{20,200})$/);
+    if (match) setInviteToken(match[1]);
+    requestJson("/api/admin/status").then(result => { setStatus(result); if (result.authenticated) setAuth({ admin: result.admin, csrfToken: result.csrfToken }); }).catch(error => setNotice({ type: "error", message: error.message }));
+  }, []);
 
   function authenticated(result) {
     setAuth({ admin: result.admin, csrfToken: result.csrfToken });
     if (result.recoveryCodes) setRecoveryCodes(result.recoveryCodes);
+    if (inviteToken) {
+      window.history.replaceState(null, "", "/admin");
+      setInviteToken("");
+    }
     setStatus(current => ({ ...current, needsSetup: false, authenticated: true }));
   }
 
@@ -295,6 +418,7 @@ export default function AdminPage() {
   }
 
   if (!status) return <main className="admin-loading"><div className="spinner"/><p>Verificando segurança…</p></main>;
+  if (inviteToken && !auth) return <InviteSetup token={inviteToken} onComplete={authenticated} notice={notice} setNotice={setNotice} onCancel={() => { window.history.replaceState(null, "", "/admin"); setInviteToken(""); setNotice(null); }}/>;
   if (status.needsSetup && !auth) return <Setup onComplete={authenticated} notice={notice} setNotice={setNotice}/>;
   if (!auth) return <Login onLogin={authenticated} notice={notice} setNotice={setNotice}/>;
   if (recoveryCodes) return <RecoveryCodes codes={recoveryCodes} onContinue={() => setRecoveryCodes(null)}/>;
