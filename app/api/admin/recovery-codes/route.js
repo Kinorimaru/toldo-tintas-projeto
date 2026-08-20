@@ -6,6 +6,6 @@ export async function POST(request) {
     const recoveryCodes = await regenerateRecoveryCodes(await readJson(request, 8_192), request);
     return noStoreJson({ recoveryCodes });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

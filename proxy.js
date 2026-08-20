@@ -1,22 +1,40 @@
 import { NextResponse } from "next/server";
+import { getRuntimeEnv } from "./lib/runtime-env.js";
 
-const buckets = new Map();
-const WINDOW_MS = 60_000;
-const LIMIT = 60;
+const SENSITIVE_AUTH_PATHS = new Set([
+  "/api/admin/login",
+  "/api/admin/setup",
+  "/api/admin/setup/confirm",
+  "/api/admin/invite",
+  "/api/admin/invite/confirm"
+]);
 
-function securityHeaders(response) {
+function createNonce() {
+  return crypto.randomUUID().replaceAll("-", "");
+}
+
+function contentSecurityPolicy(nonce) {
   const production = process.env.NODE_ENV === "production";
-  response.headers.set("Content-Security-Policy", [
+  return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'"
-  ].join("; "));
+    "form-action 'self'",
+    ...(production ? ["upgrade-insecure-requests"] : [])
+  ].join("; ");
+}
+
+function securityHeaders(response, policy) {
+  const production = process.env.NODE_ENV === "production";
+  response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
@@ -26,21 +44,41 @@ function securityHeaders(response) {
   return response;
 }
 
-export function proxy(request) {
-  if (request.nextUrl.pathname.startsWith("/api/")) {
-    const now = Date.now();
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    const key = `${ip}:${request.nextUrl.pathname}`;
-    const current = buckets.get(key);
-    if (!current || now - current.started > WINDOW_MS) buckets.set(key, { count: 1, started: now });
-    else {
-      current.count += 1;
-      if (current.count > LIMIT) {
-        return securityHeaders(NextResponse.json({ error: "Muitas solicitações. Tente novamente em instantes." }, { status: 429, headers: { "Retry-After": "60" } }));
-      }
-    }
+async function rateLimit(request) {
+  const pathname = request.nextUrl.pathname;
+  if (!pathname.startsWith("/api/")) return true;
+  const env = await getRuntimeEnv();
+  const limiter = SENSITIVE_AUTH_PATHS.has(pathname) ? env.AUTH_RATE_LIMITER : env.API_RATE_LIMITER;
+  if (!limiter?.limit) return true;
+  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  try {
+    const result = await limiter.limit({ key: `${ip}:${pathname}` });
+    return result.success;
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "rate_limiter.error",
+      path: pathname,
+      cfRay: request.headers.get("cf-ray") || null,
+      errorType: error?.name || "Error",
+      at: new Date().toISOString()
+    }));
+    return true;
   }
-  return securityHeaders(NextResponse.next());
+}
+
+export async function proxy(request) {
+  const nonce = createNonce();
+  const policy = contentSecurityPolicy(nonce);
+  if (!await rateLimit(request)) {
+    return securityHeaders(NextResponse.json(
+      { error: "Muitas solicitações. Tente novamente em instantes." },
+      { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } }
+    ), policy);
+  }
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", policy);
+  return securityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), policy);
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

@@ -7,6 +7,6 @@ export async function POST(request) {
     await logoutAdmin(request);
     return noStoreJson({ ok: true }, { headers: { "Set-Cookie": clearSessionCookie(request) } });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

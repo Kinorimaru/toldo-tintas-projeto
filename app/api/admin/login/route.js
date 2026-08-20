@@ -8,6 +8,6 @@ export async function POST(request) {
       headers: { "Set-Cookie": sessionCookie(result.session.token, request) }
     });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

@@ -12,7 +12,7 @@ export async function GET(request) {
   try {
     return noStoreJson(await listCollaborators(request));
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }
 
@@ -21,7 +21,7 @@ export async function POST(request) {
     const result = await createCollaboratorInvite(await readJson(request, 8_192), request);
     return noStoreJson(result, { status: 201 });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }
 
@@ -32,6 +32,6 @@ export async function DELETE(request) {
     else await removeCollaborator(input, request);
     return noStoreJson({ ok: true });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

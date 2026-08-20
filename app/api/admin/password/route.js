@@ -6,6 +6,6 @@ export async function PUT(request) {
     await changeAdminPassword(await readJson(request, 8_192), request);
     return noStoreJson({ ok: true }, { headers: { "Set-Cookie": clearSessionCookie(request) } });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

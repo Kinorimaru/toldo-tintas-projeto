@@ -7,10 +7,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
-    await requireAdmin(request);
-    return noStoreJson(await getAdminWorkspace());
+    const { admin } = await requireAdmin(request);
+    return noStoreJson(await getAdminWorkspace({ includeAudit: admin.role === "owner" }));
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }
 
@@ -20,6 +20,6 @@ export async function PUT(request) {
     const data = validateSiteData(await readJson(request, 524_288));
     return noStoreJson({ ok: true, ...(await saveDraft(data, admin.email)) });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

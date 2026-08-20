@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 const tabs = [
@@ -331,7 +332,7 @@ function Dashboard({ auth, onLogout, notice, setNotice }) {
 
   return <main className="admin-app">
     <aside className="admin-sidebar">
-      <a className="admin-brand" href="/"><span className="admin-logo"><i/><i/><i/></span><span><b>TOLDO</b><small>TINTAS</small></span></a>
+      <Link className="admin-brand" href="/"><span className="admin-logo"><i/><i/><i/></span><span><b>TOLDO</b><small>TINTAS</small></span></Link>
       <nav>{tabs.map(([key, label]) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}</nav>
       <div className="admin-user"><span>{auth.admin.name.slice(0, 1).toUpperCase()}</span><div><b>{auth.admin.name}</b><small>{auth.admin.role === "owner" ? "Proprietário" : "Colaborador"} · {auth.admin.email}</small></div><button onClick={() => onLogout(false)} title="Sair">↪</button></div>
     </aside>
@@ -381,7 +382,7 @@ function Dashboard({ auth, onLogout, notice, setNotice }) {
               {access?.invitations?.length > 0 && <><h3>Convites pendentes</h3>{access.invitations.map(item => <div key={item.id} className="access-row pending"><span>✉</span><p><b>{item.email}</b><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></p><button className="danger-link" onClick={() => removeAccess("invitation", item.id)}>Revogar</button></div>)}</>}
             </div>
           </div>}
-          <div className="editor-card"><h2>Histórico recente</h2><div className="audit-list">{workspace.audit.map((item, index) => <div key={`${item.at}-${index}`}><span>✓</span><p><b>{item.action}</b><small>{new Date(item.at).toLocaleString("pt-BR")} · {item.actor}</small></p></div>)}</div></div>
+          {auth.admin.role === "owner" && <div className="editor-card"><h2>Histórico recente</h2><div className="audit-list">{workspace.audit.map((item, index) => <div key={`${item.at}-${index}`}><span>✓</span><p><b>{item.action}</b><small>{new Date(item.at).toLocaleString("pt-BR")} · {item.actor}</small></p></div>)}</div></div>}
         </>}
       </section><MiniPreview data={data}/></div>
     </section>
@@ -397,7 +398,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     const match = window.location.hash.match(/^#convite=([A-Za-z0-9_-]{20,200})$/);
-    if (match) setInviteToken(match[1]);
+    if (match) Promise.resolve(match[1]).then(setInviteToken);
     requestJson("/api/admin/status").then(result => { setStatus(result); if (result.authenticated) setAuth({ admin: result.admin, csrfToken: result.csrfToken }); }).catch(error => setNotice({ type: "error", message: error.message }));
   }, []);
 
