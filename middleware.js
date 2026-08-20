@@ -26,7 +26,7 @@ function securityHeaders(response) {
   return response;
 }
 
-export function proxy(request) {
+export function middleware(request) {
   if (request.nextUrl.pathname.startsWith("/api/")) {
     const now = Date.now();
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";

@@ -35,6 +35,8 @@ O projeto inclui validação estrita no servidor, limite de payload, rate limit 
 
 Rode `npm test` para testar as validações do backend.
 
+Rode `npm run build:sites` para gerar o pacote OpenNext usado pelo Sites.
+
 ## Antes de publicar para clientes
 
 - Configure `NEXT_PUBLIC_WHATSAPP_NUMBER` e `WHATSAPP_NUMBER` somente com números, incluindo 55 e DDD.
