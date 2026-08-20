@@ -13,5 +13,19 @@
   },
   "cache": {
     "enabled": true
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "SITE_DB",
+      "database_name": "toldo-tintas-db",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "SITE_MEDIA",
+      "bucket_name": "toldo-tintas-media"
+    }
+  ]
 }

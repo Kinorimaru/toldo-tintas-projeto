@@ -1,0 +1,3 @@
+# Gere valores fortes automaticamente com: npm run setup:admin
+AUTH_SECRET=troque-por-um-segredo-longo-com-no-minimo-24-caracteres
+ADMIN_SETUP_TOKEN=troque-por-uma-chave-de-ativacao-longa

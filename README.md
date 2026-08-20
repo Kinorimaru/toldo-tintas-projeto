@@ -29,16 +29,29 @@ Exemplo de pedido:
 
 ## Segurança
 
-O projeto inclui validação estrita no servidor, limite de payload, rate limit básico, CSP, HSTS em produção, bloqueio de iframe, política de permissões e respostas sem cache para pedidos. Nenhum dado pessoal é armazenado.
+O administrativo em `/admin` inclui senha protegida, autenticação TOTP em dois fatores, códigos de recuperação, sessões seguras, proteção CSRF, limitação de tentativas, validação de conteúdo e histórico de ações. Imagens passam por validação de formato e assinatura.
+
+Os dados editáveis usam Cloudflare D1 e as imagens usam R2. No computador, ambos são simulados localmente pelo Wrangler.
 
 ## Testes
 
-Rode `npm test` para testar as validações do backend.
+- `npm test` — valida catálogo, conteúdo, senha, criptografia e TOTP.
+- `npm run build` — compila a loja, o painel e todas as APIs.
+- `node tests/admin-flow.mjs` — testa o fluxo integrado com um servidor local ativo.
 
-Rode `npm run build` para gerar o pacote de produção usado pelo Sites.
+## Painel administrativo
 
-## Antes de publicar para clientes
+1. Rode `npm run setup:admin`.
+2. Rode `npm run dev`.
+3. Abra `http://localhost:3000/admin`.
+4. Crie a conta, escaneie o QR Code e guarde os códigos de recuperação.
 
-- Configure `NEXT_PUBLIC_WHATSAPP_NUMBER` e `WHATSAPP_NUMBER` somente com números, incluindo 55 e DDD.
-- Troque preços, endereço, horário e condições comerciais pelos dados reais.
-- Para uma operação com pagamento ou cadastro, adicione banco de dados, autenticação, termos e política de privacidade.
+O painel permite editar textos, WhatsApp, produtos, preços, cores e imagens sem alterar código. Mudanças ficam em rascunho até a publicação.
+
+Leia [ADMINISTRACAO.md](./ADMINISTRACAO.md) para o primeiro acesso, uso diário, recuperação e configuração em produção.
+
+## Antes de vender
+
+- Troque o WhatsApp, preços e condições comerciais no painel.
+- Publique termos de venda, política de privacidade, entrega, troca e devolução adequados à operação.
+- O fluxo atual envia pedidos ao WhatsApp; ele não processa pagamentos nem armazena dados de clientes.

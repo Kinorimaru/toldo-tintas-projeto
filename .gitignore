@@ -9,3 +9,5 @@ coverage/
 /dist/
 .vinext/
 .wrangler/
+.dev.vars
+/data/

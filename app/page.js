@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
+import Storefront from "./Storefront";
 
 const fallbackProducts = [
   { id: "acrilica-premium", name: "Acrílica Premium", category: "Paredes", size: "18 L", price: 389.9, color: "#cf693c", tag: "Mais vendida", description: "Alta cobertura e acabamento fosco lavável." },
@@ -29,7 +30,7 @@ function Icon({ name }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icons[name]}</svg>;
 }
 
-export default function Home() {
+function LegacyHome() {
   const [products, setProducts] = useState(fallbackProducts);
   const [cart, setCart] = useState({});
   const [category, setCategory] = useState("Todos");
@@ -201,3 +202,5 @@ export default function Home() {
     </>
   );
 }
+
+export default Storefront;
