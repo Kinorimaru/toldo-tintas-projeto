@@ -7,6 +7,6 @@ export async function POST(request) {
     const { admin } = await requireAdmin(request, { csrf: true });
     return noStoreJson({ ok: true, ...(await publishDraft(admin.email)) });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }

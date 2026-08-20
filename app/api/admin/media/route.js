@@ -1,4 +1,4 @@
-import { apiError, noStoreJson } from "@/lib/api-response";
+import { apiError, noStoreJson, readRequestBytes } from "@/lib/api-response";
 import { AuthError, assertSameOrigin, requireAdmin } from "@/lib/admin-auth";
 import { randomToken } from "@/lib/auth-crypto";
 import { putMedia } from "@/lib/site-store";
@@ -24,9 +24,12 @@ export async function POST(request) {
   try {
     const { admin } = await requireAdmin(request, { csrf: true });
     assertSameOrigin(request);
-    const declaredLength = Number(request.headers.get("content-length") || 0);
-    if (declaredLength > MAX_IMAGE_BYTES + 256_000) throw new AuthError("A imagem deve ter no máximo 5 MB.", 413);
-    const form = await request.formData();
+    const requestBytes = await readRequestBytes(request, MAX_IMAGE_BYTES + 256_000);
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    headers.delete("transfer-encoding");
+    const boundedRequest = new Request(request.url, { method: "POST", headers, body: requestBytes });
+    const form = await boundedRequest.formData();
     const file = form.get("image");
     if (!(file instanceof File)) throw new AuthError("Selecione uma imagem.", 400);
     if (!TYPES[file.type] || file.size < 32 || file.size > MAX_IMAGE_BYTES) throw new AuthError("Envie uma imagem JPG, PNG ou WebP de até 5 MB.", 400);
@@ -36,6 +39,6 @@ export async function POST(request) {
     await putMedia(key, bytes, file.type);
     return noStoreJson({ url: `/api/media/${key}`, uploadedBy: admin.email }, { status: 201 });
   } catch (error) {
-    return apiError(error);
+    return apiError(error, request);
   }
 }
